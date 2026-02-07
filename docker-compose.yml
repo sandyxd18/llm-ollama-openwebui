@@ -1,0 +1,61 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    gpus: all
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_KEEP_ALIVE=24h
+      - OLLAMA_ORIGIN=*
+      - LOG_LEVEL=info
+    volumes:
+      - ollama:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    networks:
+      - llm-net
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:cuda
+    container_name: openwebui
+    gpus: all
+    environment:
+      - OLLAMA_API_BASE=http://ollama:11434
+      - DATABASE_URL=postgresql://openwebui:securepassword@postgres:5432/openwebui_db
+      - WEBUI_AUTH=true
+      - ADMIN_EMAIL=admin@example.com
+    volumes:
+      - open-webui:/app/backend/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - ollama
+      - postgres
+    ports:
+      - "3000:8080"
+    restart: unless-stopped
+    networks:
+      - llm-net
+
+  postgres:
+    image: postgres:latest
+    container_name: openwebui-postgres
+    environment:
+      - POSTGRES_USER=openwebui
+      - POSTGRES_PASSWORD=securepassword
+      - POSTGRES_DB=openwebui_db
+    volumes:
+      - openwebui-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - llm-net
+
+volumes:
+  ollama:
+  open-webui:
+  openwebui-postgres:
+
+networks:
+  llm-net:
+    driver: bridge
